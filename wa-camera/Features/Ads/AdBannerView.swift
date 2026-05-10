@@ -18,8 +18,22 @@ import GoogleMobileAds
 /// 無料プランのときだけ AdMob バナーを描画するビュー。
 /// Pro 課金中は EmptyView を返して何も表示しない。
 struct AdBannerView: View {
-    /// AdMob のバナー広告ユニット ID（v1.1）
-    static let unitID = "ca-app-pub-9435085772156296/9833303778"
+    /// 本番バナー広告ユニット ID（AdMob で発行）。
+    static let productionUnitID = "ca-app-pub-9435085772156296/9833303778"
+
+    /// Google 公式のテスト用バナー広告ユニット ID。
+    /// Debug ビルドではこちらを使い、確実にテスト広告を出す。
+    /// （本番 ID は AdMob でアプリを公開状態にするまで fill rate が 0% になるため）
+    static let testUnitID = "ca-app-pub-3940256099942544/2934735716"
+
+    /// 現在のビルドで使用するバナー ID。
+    static var unitID: String {
+        #if DEBUG
+        return testUnitID
+        #else
+        return productionUnitID
+        #endif
+    }
 
     var body: some View {
         if SubscriptionState.shared.isPro {
@@ -43,6 +57,8 @@ struct AdBannerView: View {
 private struct BannerRepresentable: UIViewRepresentable {
     let unitID: String
 
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeUIView(context: Context) -> BannerView {
         AdsBootstrap.startMobileAdsIfAvailable()
         let banner = BannerView(adSize: AdSizeBanner)
@@ -51,10 +67,27 @@ private struct BannerRepresentable: UIViewRepresentable {
             .connectedScenes
             .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
             .first
+        banner.delegate = context.coordinator
         banner.load(Request())
+        #if DEBUG
+        print("[AdBanner] requesting unitID=\(unitID)")
+        #endif
         return banner
     }
 
     func updateUIView(_ uiView: BannerView, context: Context) {}
+
+    final class Coordinator: NSObject, BannerViewDelegate {
+        func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+            #if DEBUG
+            print("[AdBanner] ✓ did receive ad (unitID=\(bannerView.adUnitID ?? "nil"))")
+            #endif
+        }
+        func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
+            #if DEBUG
+            print("[AdBanner] ✗ failed: \(error.localizedDescription)")
+            #endif
+        }
+    }
 }
 #endif

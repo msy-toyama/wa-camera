@@ -5,6 +5,7 @@
 
 import SwiftUI
 import UIKit
+import StoreKit
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -121,9 +122,21 @@ struct SettingsView: View {
     }
 
     private func rateApp() {
-        // App Store Connect 反映後に正規 ID へ。今は設定アプリ等を開く。
-        if let url = URL(string: "https://apps.apple.com/app/id000000000?action=write-review") {
+        // App Store Connect で発行される正規の App ID。リリース時に上書きする。
+        // "0" のままだと write-review URL を開かず、in-app レビュー要求のみを行う。
+        let appStoreID = "0"
+        if appStoreID != "0",
+           let url = URL(string: "https://apps.apple.com/app/id\(appStoreID)?action=write-review") {
             UIApplication.shared.open(url)
+            return
+        }
+        // App Store ID が未確定の段階では SKStoreReviewController でアプリ内レビュー UI を出す。
+        // ※OS が表示頻度を制御するため、年に最大 3 回までしか出ない場合がある。
+        if let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive })
+            ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            AppStore.requestReview(in: scene)
         }
     }
 }

@@ -23,7 +23,18 @@ enum AdsBootstrap {
         guard !didStartMobileAds else { return }
         didStartMobileAds = true
         DispatchQueue.main.async {
-            MobileAds.shared.start(completionHandler: nil)
+            // Debug: シミュレータと開発端末をテストデバイスとして登録（本番 ID でも安全に動かせる）
+            #if DEBUG
+            MobileAds.shared.requestConfiguration.testDeviceIdentifiers = [
+                "Simulator"
+            ]
+            #endif
+            MobileAds.shared.start { status in
+                #if DEBUG
+                let names = status.adapterStatusesByClassName.keys.joined(separator: ", ")
+                print("[AdMob] start completed. adapters=[\(names)]")
+                #endif
+            }
         }
         #endif
     }

@@ -65,18 +65,21 @@ struct OnboardingView: View {
                         }
                     }
                     .id(page)
-                    .transition(
-                        .asymmetric(
-                            insertion: .opacity
-                                .combined(with: .scale(scale: 0.96, anchor: .center))
-                                .combined(with: .offset(x: 24, y: 0)),
-                            removal: .opacity
-                                .combined(with: .scale(scale: 1.04, anchor: .center))
-                                .combined(with: .offset(x: -16, y: 0))
-                        )
-                    )
+                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .center)))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // 横スワイプで前後ページに移動
+                .gesture(
+                    DragGesture(minimumDistance: 40)
+                        .onEnded { value in
+                            let dx = value.translation.width
+                            if dx < -50 {
+                                Task { await advance() }
+                            } else if dx > 50 {
+                                goBack()
+                            }
+                        }
+                )
 
                 bottomButton
                     .padding(.horizontal, WaSpacing.l)
@@ -96,27 +99,54 @@ struct OnboardingView: View {
     // MARK: - Top bar (progress + skip + chapter kanji)
 
     private var topBar: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 6) {
-                ForEach(0..<totalPages, id: \.self) { i in
-                    Capsule()
-                        .fill(i <= page ? WaColor.sumi : WaColor.nezumi.opacity(0.22))
-                        .frame(width: i == page ? 22 : 10, height: 3)
-                        .animation(.spring(response: 0.45, dampingFraction: 0.78), value: page)
-                }
-                Spacer(minLength: 0)
-                if page > 0 && page < totalPages - 1 {
-                    Button {
-                        WaHaptics.selection()
-                        Task { await skip() }
-                    } label: {
-                        Text("スキップ")
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                // 戻るボタン (page > 0 のとき表示)
+                Button {
+                    WaHaptics.selection()
+                    goBack()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("戻る")
                             .font(WaTypography.caption(12))
-                            .foregroundStyle(WaColor.sumi.opacity(0.55))
                             .tracking(2)
                     }
-                    .transition(.opacity)
+                    .foregroundStyle(WaColor.sumi.opacity(0.6))
+                    .frame(width: 64, alignment: .leading)
                 }
+                .buttonStyle(.plain)
+                .opacity(page > 0 ? 1 : 0)
+                .disabled(page == 0)
+                .animation(.easeInOut(duration: 0.25), value: page)
+
+                // インジケータ
+                HStack(spacing: 6) {
+                    ForEach(0..<totalPages, id: \.self) { i in
+                        Capsule()
+                            .fill(i <= page ? WaColor.sumi : WaColor.nezumi.opacity(0.22))
+                            .frame(width: i == page ? 22 : 10, height: 3)
+                            .animation(.spring(response: 0.45, dampingFraction: 0.78), value: page)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+
+                // スキップボタン
+                Button {
+                    WaHaptics.selection()
+                    Task { await skip() }
+                } label: {
+                    Text("スキップ")
+                        .font(WaTypography.caption(12))
+                        .foregroundStyle(WaColor.sumi.opacity(0.55))
+                        .tracking(2)
+                        .frame(width: 64, alignment: .trailing)
+                }
+                .buttonStyle(.plain)
+                .opacity((page > 0 && page < totalPages - 1) ? 1 : 0)
+                .disabled(!(page > 0 && page < totalPages - 1))
+                .animation(.easeInOut(duration: 0.25), value: page)
             }
             HStack {
                 Text(chapterKanji(for: page))
@@ -125,6 +155,13 @@ struct OnboardingView: View {
                     .tracking(8)
                 Spacer()
             }
+        }
+    }
+
+    private func goBack() {
+        guard page > 0 else { return }
+        withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) {
+            page -= 1
         }
     }
 
